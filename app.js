@@ -44,13 +44,14 @@ import {
   removeCoupon
 } from './cart-checkout.js';
 import { initLiveChat, sendChatMessage, cleanupLiveChat } from './chat.js';
-import { db, collection, query, where, getDocs, getDoc, orderBy, onSnapshot, doc, updateDoc } from './firebase-config.js';
+import { db, collection, query, where, getDocs, getDoc, orderBy, onSnapshot, doc, updateDoc, arrayUnion } from './firebase-config.js';
 
 let activeTab = 'home';
 let selectedCategory = 'সব';
 let categoriesList = [];
 let notificationUnsubscribe = null;
 let userNotifications = [];
+let readNotificationIds = new Set();
 let lastColumns = 2; // Will be initialized on load
 let activeCarouselIntervals = [];
 let categoryAutoScrollInterval = null;
@@ -79,6 +80,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   onAuthChange(async (user, profile) => {
     updateUserNavDisplay(user, profile);
     loadUserWishlist();
+    loadReadNotificationIds(user, profile);
     initNotificationsListener();
     if (user) {
       await loadCartFromFirestore();
@@ -117,6 +119,114 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 });
 
+// Per-user notification read state helpers
+function getReadStorageKey(uid) {
+  return `banglamart_read_notifs_${uid}`;
+}
+
+function loadReadNotificationIds(user, profile) {
+  readNotificationIds = new Set();
+  if (!user) return;
+
+  try {
+    const saved = localStorage.getItem(getReadStorageKey(user.uid));
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed)) {
+        parsed.forEach(id => {
+          if (id) readNotificationIds.add(id);
+        });
+      }
+    }
+  } catch (e) {
+    console.warn('Error loading read notifications from localStorage:', e);
+  }
+
+  if (profile && Array.isArray(profile.readNotifications)) {
+    profile.readNotifications.forEach(id => {
+      if (id) readNotificationIds.add(id);
+    });
+    saveReadNotificationIdsLocally(user.uid);
+  }
+}
+
+function saveReadNotificationIdsLocally(uid) {
+  if (!uid) return;
+  try {
+    localStorage.setItem(getReadStorageKey(uid), JSON.stringify(Array.from(readNotificationIds)));
+  } catch (e) {
+    console.warn('Error saving read notifications to localStorage:', e);
+  }
+}
+
+function isNotificationRead(notif, user) {
+  if (!notif) return true;
+  if (notif.id && readNotificationIds.has(notif.id)) return true;
+  if (notif.userId === 'all') {
+    return Boolean(notif.read || (user && Array.isArray(notif.readBy) && notif.readBy.includes(user.uid)));
+  }
+  return Boolean(notif.read);
+}
+
+function updateUnreadDot() {
+  const user = getCurrentUser();
+  const unreadDot = document.getElementById('unread-dot');
+  if (!unreadDot) return;
+
+  if (!user) {
+    unreadDot.classList.add('hidden');
+    return;
+  }
+
+  const hasUnread = userNotifications.some(n => !isNotificationRead(n, user));
+  if (hasUnread) unreadDot.classList.remove('hidden');
+  else unreadDot.classList.add('hidden');
+}
+
+function markNotificationsAsRead(notifs) {
+  const user = getCurrentUser();
+  if (!user || !Array.isArray(notifs) || notifs.length === 0) return;
+
+  const idsToPersist = [];
+  const personalNotifsToUpdate = [];
+
+  notifs.forEach(n => {
+    if (!n || !n.id) return;
+    if (!isNotificationRead(n, user)) {
+      idsToPersist.push(n.id);
+      if (n.userId === user.uid && !n.read) {
+        personalNotifsToUpdate.push(n);
+      }
+    }
+    readNotificationIds.add(n.id);
+    if (n.userId !== 'all') {
+      n.read = true;
+    }
+  });
+
+  if (idsToPersist.length === 0) {
+    updateUnreadDot();
+    return;
+  }
+
+  saveReadNotificationIdsLocally(user.uid);
+  updateUnreadDot();
+
+  // Persist per-user read IDs on the user's own profile doc (works for both personal and broadcast notifications)
+  updateDoc(doc(db, 'users', user.uid), {
+    readNotifications: arrayUnion(...idsToPersist)
+  }).catch(err => {
+    console.warn('Error saving readNotifications to user profile:', err);
+  });
+
+  // Also update read: true on personal notification documents
+  personalNotifsToUpdate.forEach(n => {
+    updateDoc(doc(db, 'notifications', n.id), { read: true }).catch(err => {
+      console.warn('Mark read error:', err);
+    });
+  });
+}
+
 // Real-time Notifications Listener
 function initNotificationsListener() {
   if (notificationUnsubscribe) {
@@ -129,36 +239,41 @@ function initNotificationsListener() {
 
   if (!user) {
     userNotifications = [];
+    readNotificationIds.clear();
     if (unreadDot) {
       unreadDot.classList.add('hidden');
     }
     return;
   }
 
+  // Ensure local read state is loaded before snapshot arrives
+  if (readNotificationIds.size === 0) {
+    loadReadNotificationIds(user, getUserProfile());
+  }
+
   const q = query(collection(db, 'notifications'), where('userId', 'in', [user.uid, 'all']));
 
   notificationUnsubscribe = onSnapshot(q, (snapshot) => {
     userNotifications = [];
-    let hasUnread = false;
 
     snapshot.forEach(docSnap => {
       const data = docSnap.data();
       const notif = { id: docSnap.id, ...data };
       userNotifications.push(notif);
-      if (!notif.read) hasUnread = true;
     });
 
     // Sort in JS by createdAt descending
     userNotifications.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
 
-    if (unreadDot) {
-      if (hasUnread) unreadDot.classList.remove('hidden');
-      else unreadDot.classList.add('hidden');
-    }
-
     if (activeTab === 'notifications') {
+      const unread = userNotifications.filter(n => !isNotificationRead(n, user));
+      if (unread.length > 0) {
+        markNotificationsAsRead(unread);
+      }
       renderNotificationsUI(document.getElementById('app-content'));
     }
+
+    updateUnreadDot();
   }, (err) => {
     console.error('Notifications listener error:', err);
   });
@@ -436,13 +551,21 @@ async function renderView(tabName) {
 
 // Notifications View
 function renderNotificationsView(container) {
+  const user = getCurrentUser();
+  if (user && userNotifications.length > 0) {
+    const unread = userNotifications.filter(n => !isNotificationRead(n, user));
+    if (unread.length > 0) {
+      markNotificationsAsRead(unread);
+    }
+  }
   renderNotificationsUI(container);
 }
 
 function renderNotificationsUI(container) {
   if (!container) return;
 
-  const unreadCount = userNotifications.filter(n => !n.read).length;
+  const user = getCurrentUser();
+  const unreadCount = userNotifications.filter(n => !isNotificationRead(n, user)).length;
 
   container.innerHTML = `
     <div class="max-w-2xl mx-auto space-y-4">
@@ -460,54 +583,48 @@ function renderNotificationsUI(container) {
             <svg class="w-12 h-12 text-slate-300 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
             <p class="text-xs sm:text-sm font-medium text-slate-500">আপনার কোনো নোটিফিকেশন নেই</p>
           </div>
-        ` : userNotifications.map(n => `
-          <div class="p-4 bg-white rounded-2xl border ${n.read ? 'border-slate-200/80 text-slate-700' : 'border-teal-400 bg-teal-50/40 text-slate-900'} shadow-2xs relative group transition">
+        ` : userNotifications.map(n => {
+          const isRead = isNotificationRead(n, user);
+          return `
+          <div class="p-4 bg-white rounded-2xl border ${isRead ? 'border-slate-200/80 text-slate-700' : 'border-teal-400 bg-teal-50/40 text-slate-900'} shadow-2xs relative group transition">
             <div class="flex items-start justify-between gap-3">
               <div class="flex items-start gap-3">
-                <div class="p-2 rounded-xl ${n.read ? 'bg-slate-100 text-slate-500' : 'bg-teal-100 text-teal-700'} shrink-0 mt-0.5">
+                <div class="p-2 rounded-xl ${isRead ? 'bg-slate-100 text-slate-500' : 'bg-teal-100 text-teal-700'} shrink-0 mt-0.5">
                   <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
                 </div>
                 <div>
-                  <h4 class="font-bold text-xs sm:text-sm ${n.read ? 'text-slate-800' : 'text-teal-950'}">${escapeHtml(n.title)}</h4>
+                  <h4 class="font-bold text-xs sm:text-sm ${isRead ? 'text-slate-800' : 'text-teal-950'}">${escapeHtml(n.title)}</h4>
                   <p class="text-xs text-slate-600 leading-relaxed mt-1">${escapeHtml(n.body)}</p>
                   <span class="text-[10px] text-slate-400 block mt-2">${formatDate(n.createdAt)}</span>
                 </div>
               </div>
-              ${!n.read ? `
+              ${!isRead ? `
                 <button class="mark-single-read-btn shrink-0 text-[10px] font-bold text-teal-700 bg-teal-100 hover:bg-teal-200 px-2.5 py-1 rounded-lg transition" data-id="${n.id}">
                   পঠিত
                 </button>
               ` : ''}
             </div>
           </div>
-        `).join('')}
+        `;
+        }).join('')}
       </div>
     </div>
   `;
 
   // Mark all read listener
-  container.querySelector('#mark-all-read-btn')?.addEventListener('click', async () => {
-    for (const n of userNotifications) {
-      if (!n.read && n.id) {
-        try {
-          await updateDoc(doc(db, 'notifications', n.id), { read: true });
-        } catch (e) {
-          console.error('Mark read error:', e);
-        }
-      }
-    }
+  container.querySelector('#mark-all-read-btn')?.addEventListener('click', () => {
+    markNotificationsAsRead(userNotifications);
+    renderNotificationsUI(container);
   });
 
   // Mark single read listener
   container.querySelectorAll('.mark-single-read-btn').forEach(btn => {
-    btn.addEventListener('click', async () => {
+    btn.addEventListener('click', () => {
       const notifId = btn.dataset.id;
-      if (notifId) {
-        try {
-          await updateDoc(doc(db, 'notifications', notifId), { read: true });
-        } catch (e) {
-          console.error('Mark read error:', e);
-        }
+      const target = userNotifications.find(n => n.id === notifId);
+      if (target) {
+        markNotificationsAsRead([target]);
+        renderNotificationsUI(container);
       }
     });
   });

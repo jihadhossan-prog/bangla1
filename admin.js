@@ -1306,43 +1306,158 @@ async function renderCouponsTab(container) {
     <div class="space-y-4">
       <div class="flex items-center justify-between">
         <h2 class="text-xl font-bold text-slate-800">কুপন ম্যানেজমেন্ট (${coupons.length})</h2>
-        <button id="add-coupon-btn" class="px-3 py-2 bg-teal-700 text-white font-semibold text-xs rounded-lg">+ নতুন কুপন</button>
+        <button id="add-coupon-btn" class="px-3 py-2 bg-teal-700 text-white font-semibold text-xs rounded-lg hover:bg-teal-800 transition cursor-pointer">+ নতুন কুপন</button>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-        ${coupons.map(cp => `
-          <div class="bg-white p-3 rounded-xl border border-slate-200 flex items-center justify-between">
-            <div>
-              <span class="font-extrabold text-teal-700 text-sm uppercase">${escapeHtml(cp.code)}</span>
-              <p class="text-xs text-slate-500">ছাড়: ${cp.type === 'percentage' ? `${cp.value}%` : formatPrice(cp.value)}</p>
+      ${coupons.length === 0 ? `
+        <div class="bg-white p-6 rounded-xl border border-slate-200 text-center text-xs text-slate-400">
+          কোনো কুপন নেই। নতুন কুপন যোগ করতে "+ নতুন কুপন" বাটনে ক্লিক করুন।
+        </div>
+      ` : `
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+          ${coupons.map(cp => `
+            <div class="bg-white p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-extrabold text-teal-700 text-sm uppercase">${escapeHtml(cp.code)}</span>
+                  <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${cp.type === 'percentage' ? 'bg-purple-50 text-purple-600' : 'bg-teal-50 text-teal-700'}">
+                    ${cp.type === 'percentage' ? '%' : '৳'}
+                  </span>
+                </div>
+                <p class="text-xs text-slate-500 mt-0.5">ছাড়: ${cp.type === 'percentage' ? `${cp.value}%` : formatPrice(cp.value)}</p>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button class="edit-coupon-btn px-2 py-1 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded text-xs font-semibold cursor-pointer" data-id="${cp.id}">এডিট</button>
+                <button class="del-coupon-btn px-2 py-1 bg-red-50 text-red-600 hover:bg-red-100 rounded text-xs font-semibold cursor-pointer" data-id="${cp.id}">মুছুন</button>
+              </div>
             </div>
-            <button class="del-coupon-btn px-2 py-1 bg-red-50 text-red-600 rounded text-xs" data-id="${cp.id}">মুছুন</button>
-          </div>
-        `).join('')}
-      </div>
+          `).join('')}
+        </div>
+      `}
     </div>
   `;
 
-  container.querySelector('#add-coupon-btn')?.addEventListener('click', async () => {
-    const code = prompt('কুপন কোড (যেমন: SAVE50):');
-    const val = prompt('ছাড়ের পরিমাণ (টাকা বা পার্সেন্ট):');
-    if (code && val) {
-      await addDoc(collection(db, 'coupons'), {
-        code: code.trim().toUpperCase(),
-        value: Number(val),
-        type: 'fixed',
-        createdAt: new Date().toISOString()
-      });
-      showToast('কুপন তৈরি করা হয়েছে', 'success');
-      renderAdminTab('coupons');
-    }
+  container.querySelector('#add-coupon-btn')?.addEventListener('click', () => {
+    showCouponFormModal(null);
+  });
+
+  container.querySelectorAll('.edit-coupon-btn').forEach(b => {
+    b.addEventListener('click', () => {
+      const coupon = coupons.find(x => x.id === b.dataset.id);
+      if (coupon) showCouponFormModal(coupon);
+    });
   });
 
   container.querySelectorAll('.del-coupon-btn').forEach(b => {
     b.addEventListener('click', async () => {
-      await deleteDoc(doc(db, 'coupons', b.dataset.id));
-      renderAdminTab('coupons');
+      if (confirm('আপনি কি নিশ্চিত যে এই কুপনটি মুছে ফেলতে চান?')) {
+        await deleteDoc(doc(db, 'coupons', b.dataset.id));
+        showToast('কুপন মুছে ফেলা হয়েছে', 'info');
+        renderAdminTab('coupons');
+      }
     });
+  });
+}
+
+// Coupon Add / Edit Modal Form
+function showCouponFormModal(coupon = null) {
+  const modal = document.createElement('div');
+  modal.className = 'fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4';
+
+  const currentType = coupon?.type === 'percentage' ? 'percentage' : 'fixed';
+
+  modal.innerHTML = `
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl relative">
+      <h3 class="font-bold text-slate-800 text-base">${coupon ? 'কুপন এডিট করুন' : 'নতুন কুপন যোগ করুন'}</h3>
+
+      <form id="coupon-form" class="space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold mb-1">কুপন কোড *</label>
+          <input type="text" id="cp-code" required value="${escapeHtml(coupon?.code || '')}" class="w-full p-2 border border-slate-300 rounded-lg uppercase font-semibold" placeholder="যেমন: SAVE50 বা EID10" />
+        </div>
+
+        <div>
+          <label class="block font-semibold mb-1">ছাড়ের ধরন (Discount Type) *</label>
+          <select id="cp-type" required class="w-full p-2 border border-slate-300 rounded-lg bg-white font-semibold">
+            <option value="fixed" ${currentType === 'fixed' ? 'selected' : ''}>নির্দিষ্ট টাকা (৳)</option>
+            <option value="percentage" ${currentType === 'percentage' ? 'selected' : ''}>শতকরা / পার্সেন্টেজ (%)</option>
+          </select>
+        </div>
+
+        <div>
+          <label id="cp-value-label" class="block font-semibold mb-1">ছাড়ের পরিমাণ (${currentType === 'percentage' ? '%' : '৳'}) *</label>
+          <input type="number" id="cp-value" required min="1" step="any" ${currentType === 'percentage' ? 'max="100"' : ''} value="${coupon?.value !== undefined ? coupon.value : ''}" class="w-full p-2 border border-slate-300 rounded-lg font-bold text-teal-800" placeholder="${currentType === 'percentage' ? 'যেমন: 10 (১০% ছাড়)' : 'যেমন: 50 (৫০ টাকা ছাড়)'}" />
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="close-coupon-modal-btn" class="px-4 py-2 bg-slate-200 text-slate-700 font-semibold rounded-lg cursor-pointer">বাতিল</button>
+          <button type="submit" class="px-4 py-2 bg-teal-700 text-white font-semibold rounded-lg hover:bg-teal-800 cursor-pointer">সংরক্ষণ করুন</button>
+        </div>
+      </form>
+    </div>
+  `;
+
+  document.body.appendChild(modal);
+
+  const typeSelect = modal.querySelector('#cp-type');
+  const valueLabel = modal.querySelector('#cp-value-label');
+  const valueInput = modal.querySelector('#cp-value');
+
+  typeSelect.addEventListener('change', () => {
+    if (typeSelect.value === 'percentage') {
+      valueLabel.textContent = 'ছাড়ের পরিমাণ (%) *';
+      valueInput.placeholder = 'যেমন: 10 (১০% ছাড়)';
+      valueInput.setAttribute('max', '100');
+    } else {
+      valueLabel.textContent = 'ছাড়ের পরিমাণ (৳) *';
+      valueInput.placeholder = 'যেমন: 50 (৫০ টাকা ছাড়)';
+      valueInput.removeAttribute('max');
+    }
+  });
+
+  modal.querySelector('#close-coupon-modal-btn').addEventListener('click', () => modal.remove());
+
+  modal.querySelector('#coupon-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const code = modal.querySelector('#cp-code').value.trim().toUpperCase();
+    const type = typeSelect.value;
+    const value = Number(valueInput.value);
+
+    if (!code) {
+      showToast('কুপন কোড লিখুন', 'error');
+      return;
+    }
+    if (!Number.isFinite(value) || value <= 0) {
+      showToast('সঠিক ছাড়ের পরিমাণ লিখুন', 'error');
+      return;
+    }
+    if (type === 'percentage' && value > 100) {
+      showToast('পার্সেন্টেজ ছাড় ১০০% এর বেশি হতে পারবে না', 'error');
+      return;
+    }
+
+    const payload = {
+      code,
+      type,
+      value,
+      updatedAt: new Date().toISOString()
+    };
+
+    try {
+      if (coupon) {
+        await updateDoc(doc(db, 'coupons', coupon.id), payload);
+        showToast('কুপন আপডেট করা হয়েছে', 'success');
+      } else {
+        payload.createdAt = new Date().toISOString();
+        await addDoc(collection(db, 'coupons'), payload);
+        showToast('কুপন তৈরি করা হয়েছে', 'success');
+      }
+      modal.remove();
+      renderAdminTab('coupons');
+    } catch (err) {
+      console.error('Error saving coupon:', err);
+      showToast('কুপন সংরক্ষণ করতে ব্যর্থ হয়েছে', 'error');
+    }
   });
 }
 
