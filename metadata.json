@@ -1,0 +1,6 @@
+{
+  "name": "BanglaMart E-Commerce",
+  "description": "Premium mobile-first Bangladeshi e-commerce platform with real-time chat, bKash/Nagad payments, and admin dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

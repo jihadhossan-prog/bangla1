@@ -1,0 +1,362 @@
+/* Page Specific Component Styling */
+
+.drawer-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 8px;
+  color: var(--text-secondary);
+  transition: background-color 0.15s ease;
+  text-align: left;
+}
+
+.drawer-item:hover, .drawer-item:active {
+  background-color: var(--bg-surface);
+}
+
+/* Hero Slider */
+.hero-slider-container {
+  position: relative;
+  width: 100%;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 4px 12px -2px rgba(0,0,0,0.05);
+}
+
+.slider-dot {
+  width: 6px !important;
+  height: 6px !important;
+  min-width: 6px !important;
+  min-height: 6px !important;
+  border-radius: 50% !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+.hero-slide {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 21 / 8;
+  min-height: 110px;
+  background-size: cover;
+  background-position: center;
+  display: flex;
+  align-items: flex-end;
+  padding: 16px;
+  border-radius: 16px;
+}
+
+@media (min-width: 640px) {
+  .hero-slide {
+    aspect-ratio: 24 / 7;
+    min-height: 160px;
+    padding: 20px;
+  }
+}
+
+/* Static Side Banner */
+.side-banner-container {
+  position: relative;
+  width: 100%;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 4px 12px -2px rgba(0,0,0,0.05);
+  aspect-ratio: 21 / 8;
+}
+
+@media (min-width: 768px) {
+  .side-banner-container {
+    aspect-ratio: 12 / 7;
+    height: 100%;
+  }
+}
+
+.side-slide {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background-size: cover;
+  background-position: center;
+  display: flex;
+  align-items: flex-end;
+  padding: 16px;
+  border-radius: 16px;
+}
+
+.hero-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(15,23,42,0.1) 0%, rgba(15,23,42,0.75) 100%);
+  border-radius: 16px;
+}
+
+/* Category Filter Bar */
+.category-scroll {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  padding: 4px 0;
+  align-items: center;
+  cursor: grab;
+  user-select: none;
+}
+
+.category-scroll:active {
+  cursor: grabbing;
+}
+
+.category-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.category-chip {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 6px;
+  background-color: #ffffff;
+  border: 1px solid var(--border-default);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.category-chip.has-img {
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+  min-width: 76px;
+}
+
+.category-chip-img {
+  width: 42px;
+  height: 42px;
+  border-radius: 6px;
+  object-fit: contain;
+  background-color: #ffffff;
+  padding: 2px;
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  flex-shrink: 0;
+  transition: border-color 0.2s ease;
+}
+
+.category-chip.active .category-chip-img {
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.category-chip:hover {
+  border-color: #cbd5e1;
+  background-color: #f8fafc;
+  color: var(--text-primary);
+}
+
+.category-chip.active {
+  background-color: var(--brand-primary);
+  color: var(--text-inverse);
+  border-color: var(--brand-primary);
+  box-shadow: 0 2px 6px rgba(15,118,110,0.25);
+}
+
+/* Load More "আরও" Button Redesign */
+.load-more-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background-color: #ffffff !important;
+  color: var(--brand-primary) !important;
+  border: 1.5px solid var(--brand-primary) !important;
+  border-radius: 4px !important; /* Sharp corners matching product card updated radius */
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  padding: 10px 24px !important;
+  min-height: 44px !important;
+  width: 100% !important;
+  max-width: 280px !important; /* Elegant card-like width proportion */
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease !important;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
+  text-decoration: none;
+}
+
+/* Dark mode overrides: use dark surface background instead of pure white */
+html.dark .load-more-btn {
+  background-color: var(--brand-surface) !important;
+}
+
+/* Hover state only on hover-capable pointer devices */
+@media (hover: hover) {
+  .load-more-btn:hover {
+    background-color: var(--brand-primary) !important;
+    color: #ffffff !important;
+    border-color: var(--brand-primary) !important;
+    box-shadow: 0 4px 12px rgba(15, 118, 110, 0.2) !important;
+  }
+}
+
+/* Chat Bubbles */
+.chat-container {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 180px);
+  height: calc(100dvh - 180px);
+  max-height: 650px;
+  background: var(--bg-card);
+  border-radius: 16px;
+  border: 1px solid var(--border-default);
+  overflow: hidden;
+}
+
+.chat-bubble {
+  max-width: 80%;
+  padding: 10px 14px;
+  border-radius: 16px;
+  font-size: 14px;
+  line-height: 1.4;
+  position: relative;
+  word-break: break-word;
+}
+
+.chat-bubble.user {
+  align-self: flex-end;
+  background-color: var(--brand-primary);
+  color: var(--text-inverse);
+  border-bottom-right-radius: 2px;
+}
+
+.chat-bubble.admin {
+  align-self: flex-start;
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border-bottom-left-radius: 2px;
+}
+
+/* Product Badge */
+.badge-discount {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: var(--discount-badge-bg);
+  color: var(--discount-badge-text);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 2px;
+  z-index: 2;
+}
+
+.badge-stock {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: rgba(15,23,42,0.7);
+  backdrop-filter: blur(4px);
+  color: white;
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 2px;
+  z-index: 2;
+}
+
+/* Carousel layout for category sections */
+.product-grid.carousel-active {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  scroll-snap-type: x mandatory !important;
+  scroll-behavior: smooth;
+  gap: 12px;
+  scrollbar-width: none !important; /* hide scrollbar in Firefox */
+  padding-bottom: 8px; /* spacing at bottom */
+}
+
+.product-grid.carousel-active.dragging {
+  scroll-snap-type: none !important;
+  scroll-behavior: auto !important;
+  cursor: grabbing !important;
+}
+
+.product-grid.carousel-active.dragging .product-card {
+  user-select: none !important;
+}
+
+.product-grid.carousel-active::-webkit-scrollbar {
+  display: none !important; /* hide scrollbar in Chrome/Safari */
+}
+
+/* Set widths of cards based on standard responsive column counts so pages align perfectly */
+.product-grid.carousel-active .product-card {
+  flex-shrink: 0 !important;
+  scroll-snap-align: start !important;
+  width: calc((100% - 12px) / 2) !important; /* 2 columns on mobile */
+}
+
+@media (min-width: 640px) {
+  .product-grid.carousel-active .product-card {
+    width: calc((100% - 32px) / 3) !important; /* 3 columns on tablet */
+  }
+  .product-grid.carousel-active {
+    gap: 16px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .product-grid.carousel-active .product-card {
+    width: calc((100% - 60px) / 4) !important; /* 4 columns on desktop lg */
+  }
+  .product-grid.carousel-active {
+    gap: 20px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .product-grid.carousel-active .product-card {
+    width: calc((100% - 96px) / 5) !important; /* 5 columns on desktop xl */
+  }
+  .product-grid.carousel-active {
+    gap: 24px;
+  }
+}
+
+/* Carousel Dots */
+.carousel-dots {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  margin-bottom: 12px;
+  width: 100%;
+}
+
+.carousel-dot {
+  width: 6px !important;
+  height: 6px !important;
+  min-width: 6px !important;
+  min-height: 6px !important;
+  border-radius: 50% !important;
+  background-color: var(--brand-muted, #94a3b8) !important;
+  opacity: 0.4 !important;
+  transition: opacity 0.2s ease, background-color 0.2s ease;
+  cursor: pointer;
+  border: none !important;
+  padding: 0 !important;
+  flex-shrink: 0 !important;
+}
+
+.carousel-dot.active {
+  background-color: var(--brand-accent, #d97706) !important;
+  opacity: 1 !important;
+}
